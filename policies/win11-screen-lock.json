@@ -1,0 +1,11 @@
+{
+  "policyName": "Win11 - Inactivity Screen Lock",
+  "description": "Locks corporate laptops after 15 minutes of inactivity",
+  "platform": "windows10",
+  "settings": {
+    "maxInactivityTimeDeviceLockMinutes": 15,
+    "requirePasswordOnWake": true
+  },
+  "targetFilter": "Corporate-Windows-Devices",
+  "changeTicket": "CHG-1001"
+}
