@@ -1,0 +1,32 @@
+name: Intune Policy Release Governance
+
+on:
+  push:
+    branches: [ "main" ]
+    paths: [ "policies/**" ]
+  workflow_dispatch:
+
+jobs:
+  validate-and-test:
+    name: Stage 1 - Validate Policy JSON
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON syntax
+        run: |
+          echo "Validating Intune policy files..."
+          python3 -m json.tool policies/win11-screen-lock.json > /dev/null
+          echo "JSON validation PASSED."
+
+  deploy-to-production:
+    name: Stage 2 - Deploy to Production Tenant
+    needs: validate-and-test
+    environment: Production
+    runs-on: ubuntu-latest
+    steps:
+      - name: Simulate Microsoft Graph API Deployment
+        run: |
+          echo "Approval received! Ready to push policy via Entra ID App Registration (Graph API)."
+          echo "Simulated deployment to Production Tenant COMPLETE."
