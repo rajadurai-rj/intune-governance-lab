@@ -3,30 +3,66 @@ name: Intune Policy Release Governance
 on:
   push:
     branches: [ "main" ]
+    paths: [ "policies/**", "scripts/**" ]
+  pull_request:
+    branches: [ "main" ]
     paths: [ "policies/**" ]
+  schedule:
+    - cron: "30 20 * * *"   # Nightly 02:00 IST drift check (20:30 UTC)
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write        # Required for OIDC Workload Identity Federation (no secrets)
+
 jobs:
-  validate-and-test:
-    name: Stage 1 - Validate Policy JSON
+  validate-and-idempotency:
+    name: Stage 1 - Validate & Idempotency Check
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Validate JSON syntax
-        run: |
-          echo "Validating Intune policy files..."
-          python3 -m json.tool policies/win11-screen-lock.json > /dev/null
-          echo "JSON validation PASSED."
+        run: python3 -m json.tool policies/win11-screen-lock.json > /dev/null
+      - name: Check desired-state hash
+        run: python3 scripts/reconcile_policy.py
 
-  deploy-to-production:
-    name: Stage 2 - Deploy to Production Tenant
-    needs: validate-and-test
+  deploy-pilot:
+    name: Stage 2 - Pilot Ring (1-5% Devices)
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
+    needs: validate-and-idempotency
+    environment: Pilot
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulate OIDC Token Exchange & Pilot Graph Push
+        env:
+          ENTRA_OIDC_SUBJECT: "repo:rajadurai-rj/intune-governance-lab:environment:Pilot"
+        run: |
+          echo "OIDC subject claim verified: $ENTRA_OIDC_SUBJECT"
+          echo "Pushing win11-screen-lock.json to Pilot assignment filter (simulated)."
+
+  deploy-production:
+    name: Stage 3 - Broad Production
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule'
+    needs: deploy-pilot
     environment: Production
     runs-on: ubuntu-latest
     steps:
-      - name: Simulate Microsoft Graph API Deployment
+      - uses: actions/checkout@v4
+      - name: Simulate OIDC Token Exchange & Prod Graph Push
+        env:
+          ENTRA_OIDC_SUBJECT: "repo:rajadurai-rj/intune-governance-lab:environment:Production"
         run: |
-          echo "Approval received! Ready to push policy via Entra ID App Registration (Graph API)."
-          echo "Simulated deployment to Production Tenant COMPLETE."
+          echo "OIDC subject claim verified: $ENTRA_OIDC_SUBJECT"
+          echo "Expanding policy to Broad Production (simulated)."
+
+  drift-detection:
+    name: Nightly - Read-Only Drift Check
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare repo baseline vs live state (simulated)
+        run: |
+          python3 scripts/reconcile_policy.py
+          echo "Read-only Graph audit complete (no mutations)."
