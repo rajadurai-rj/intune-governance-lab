@@ -3,7 +3,7 @@
   "description": "Locks corporate laptops after 15 minutes of inactivity",
   "platform": "windows10",
   "settings": {
-    "maxInactivityTimeDeviceLockMinutes": 15,
+    "maxInactivityTimeDeviceLockMinutes": 10,
     "requirePasswordOnWake": true
   },
   "targetFilter": "Corporate-Windows-Devices",
